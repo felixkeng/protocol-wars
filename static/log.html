@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Protocol Wars — Server Log</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0d1117;
+    color: #c9d1d9;
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    background: #161b22;
+    border-bottom: 1px solid #30363d;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  header h1 { font-size: 14px; color: #58a6ff; }
+
+  #status {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: #238636;
+    color: #fff;
+  }
+
+  #status.disconnected { background: #da3633; }
+
+  #clear-btn {
+    margin-left: auto;
+    background: none;
+    border: 1px solid #30363d;
+    color: #8b949e;
+    padding: 3px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: monospace;
+    font-size: 12px;
+  }
+
+  #clear-btn:hover { border-color: #58a6ff; color: #58a6ff; }
+
+  #log {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 0;
+  }
+
+  .entry {
+    display: grid;
+    grid-template-columns: 70px 55px 75px 20px 1fr;
+    gap: 0 8px;
+    padding: 2px 16px;
+    line-height: 1.6;
+    border-left: 2px solid transparent;
+  }
+
+  .entry:hover { background: #161b22; }
+
+  .time    { color: #484f58; }
+  .level   { }
+  .level.INFO  { color: #484f58; }
+  .level.WARN  { color: #d29922; }
+  .level.ERROR { color: #f85149; }
+
+  .protocol { font-weight: bold; }
+  .protocol.REST    { color: #58a6ff; }
+  .protocol.WS      { color: #3fb950; }
+  .protocol.GRPC    { color: #a371f7; }
+  .protocol.GRAPHQL { color: #f78166; }
+  .protocol.ENGINE  { color: #ffa657; }
+  .protocol.SYSTEM  { color: #8b949e; }
+
+  .direction { color: #8b949e; text-align: center; }
+  .message   { color: #e6edf3; word-break: break-all; }
+
+  .entry.ENGINE  { border-left-color: #ffa657; background: #1a1206; }
+  .entry.ERROR   { border-left-color: #f85149; background: #1a0a0a; }
+  .entry.WARN    { border-left-color: #d29922; }
+
+  #empty {
+    text-align: center;
+    color: #484f58;
+    margin-top: 40px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚡ Protocol Wars — Server Log</h1>
+  <span id="status">CONNECTING...</span>
+  <button id="clear-btn" onclick="clearLog()">clear</button>
+</header>
+
+<div id="log">
+  <div id="empty">Waiting for server activity...</div>
+</div>
+
+<script>
+  const logEl = document.getElementById('log')
+  const statusEl = document.getElementById('status')
+  let ws
+
+  function connect() {
+    ws = new WebSocket(`ws://${location.host}/ws/log`)
+
+    ws.onopen = () => {
+      statusEl.textContent = 'LIVE'
+      statusEl.className = ''
+    }
+
+    ws.onclose = () => {
+      statusEl.textContent = 'DISCONNECTED'
+      statusEl.className = 'disconnected'
+      // Auto-reconnect after 2 seconds
+      setTimeout(connect, 2000)
+    }
+
+    ws.onmessage = (event) => {
+      const entry = JSON.parse(event.data)
+      appendEntry(entry)
+    }
+  }
+
+  function appendEntry(entry) {
+    // Remove the "waiting" placeholder
+    const empty = document.getElementById('empty')
+    if (empty) empty.remove()
+
+    const div = document.createElement('div')
+    div.className = `entry ${entry.protocol} ${entry.level}`
+    div.innerHTML = `
+      <span class="time">${entry.time}</span>
+      <span class="level ${entry.level}">${entry.level}</span>
+      <span class="protocol ${entry.protocol}">[${entry.protocol}]</span>
+      <span class="direction">${entry.direction}</span>
+      <span class="message">${escapeHtml(entry.message)}</span>
+    `
+    logEl.appendChild(div)
+
+    // Auto-scroll to bottom
+    logEl.scrollTop = logEl.scrollHeight
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+  }
+
+  function clearLog() {
+    logEl.innerHTML = ''
+  }
+
+  connect()
+</script>
+</body>
+</html>

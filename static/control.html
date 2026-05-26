@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Protocol Wars</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0d1117;
+    color: #c9d1d9;
+    font-family: 'Courier New', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 32px;
+  }
+
+  h1 {
+    font-size: 28px;
+    color: #58a6ff;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+  }
+
+  h1 span { color: #f85149; }
+
+  .subtitle {
+    color: #484f58;
+    font-size: 12px;
+    letter-spacing: 2px;
+    margin-top: -24px;
+  }
+
+  /* ── Protocol Picker ── */
+  .section-label {
+    font-size: 11px;
+    color: #484f58;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .protocols {
+    display: flex;
+    gap: 12px;
+  }
+
+  .protocol-btn {
+    padding: 12px 24px;
+    border-radius: 6px;
+    border: 1px solid #30363d;
+    background: #161b22;
+    color: #8b949e;
+    font-family: monospace;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 100px;
+  }
+
+  .protocol-btn .badge {
+    font-size: 10px;
+    color: #484f58;
+  }
+
+  .protocol-btn:hover {
+    border-color: #58a6ff;
+    color: #58a6ff;
+  }
+
+  .protocol-btn.selected {
+    border-color: #58a6ff;
+    background: #0d2044;
+    color: #58a6ff;
+  }
+
+  .protocol-btn.selected.ws     { border-color: #3fb950; color: #3fb950; background: #0d2a14; }
+  .protocol-btn.selected.grpc   { border-color: #a371f7; color: #a371f7; background: #1a0d2e; }
+  .protocol-btn.selected.gql    { border-color: #f78166; color: #f78166; background: #2e150d; }
+
+  /* ── Protocol Description ── */
+  #protocol-info {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 16px 24px;
+    max-width: 480px;
+    width: 100%;
+    min-height: 80px;
+    font-size: 12px;
+    line-height: 1.8;
+    color: #8b949e;
+    transition: all 0.2s;
+  }
+
+  #protocol-info .info-title {
+    font-size: 13px;
+    font-weight: bold;
+    margin-bottom: 6px;
+  }
+
+  #protocol-info .info-title.rest  { color: #58a6ff; }
+  #protocol-info .info-title.ws    { color: #3fb950; }
+  #protocol-info .info-title.grpc  { color: #a371f7; }
+  #protocol-info .info-title.gql   { color: #f78166; }
+
+  /* ── Start Button ── */
+  #start-btn {
+    padding: 14px 48px;
+    background: #238636;
+    border: none;
+    border-radius: 6px;
+    color: #fff;
+    font-family: monospace;
+    font-size: 15px;
+    cursor: pointer;
+    letter-spacing: 2px;
+    transition: all 0.15s;
+    display: none;
+  }
+
+  #start-btn:hover { background: #2ea043; }
+
+  /* ── Game Created State ── */
+  #game-info {
+    background: #161b22;
+    border: 1px solid #238636;
+    border-radius: 6px;
+    padding: 20px 32px;
+    text-align: center;
+    display: none;
+    gap: 16px;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  #game-info .game-id {
+    font-size: 13px;
+    color: #3fb950;
+    letter-spacing: 1px;
+  }
+
+  .player-links {
+    display: flex;
+    gap: 12px;
+  }
+
+  .player-link {
+    padding: 10px 24px;
+    border-radius: 6px;
+    border: 1px solid #30363d;
+    background: #0d1117;
+    color: #58a6ff;
+    text-decoration: none;
+    font-size: 13px;
+    transition: all 0.15s;
+  }
+
+  .player-link:hover {
+    border-color: #58a6ff;
+    background: #0d2044;
+  }
+
+  .log-link {
+    font-size: 11px;
+    color: #484f58;
+    text-decoration: none;
+    letter-spacing: 1px;
+  }
+
+  .log-link:hover { color: #8b949e; }
+</style>
+</head>
+<body>
+
+    <!-- Floating log button -->
+<a href="/log" target="_blank" style="
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  font-family: monospace;
+  font-size: 11px;
+  color: #484f58;
+  text-decoration: none;
+  border: 1px solid #30363d;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: #161b22;
+  letter-spacing: 1px;
+  transition: all 0.15s;
+" onmouseover="this.style.color='#3fb950';this.style.borderColor='#3fb950'"
+   onmouseout="this.style.color='#484f58';this.style.borderColor='#30363d'">
+  ⚡ server log
+</a>
+
+<h1>Protocol <span>Wars</span></h1>
+<p class="subtitle">A networking education game</p>
+
+<!-- Step 1: Pick a protocol -->
+<div>
+  <p class="section-label">Step 1 — Choose your connection protocol</p>
+  <div class="protocols">
+    <button class="protocol-btn" onclick="selectProtocol('rest', this)">
+      REST
+      <span class="badge">stateless</span>
+    </button>
+    <button class="protocol-btn ws" onclick="selectProtocol('ws', this)">
+      WebSocket
+      <span class="badge">realtime</span>
+    </button>
+    <button class="protocol-btn grpc" onclick="selectProtocol('grpc', this)">
+      gRPC
+      <span class="badge">binary RPC</span>
+    </button>
+    <button class="protocol-btn gql" onclick="selectProtocol('graphql', this)">
+      GraphQL
+      <span class="badge">query</span>
+    </button>
+  </div>
+</div>
+
+<!-- Protocol description -->
+<div id="protocol-info">
+  <span style="color:#484f58">← Select a protocol to learn what it does before you play</span>
+</div>
+
+<!-- Step 2: Start -->
+<button id="start-btn" onclick="startGame()">▶  START GAME</button>
+
+<!-- Step 3: Game created — links to player screens -->
+<div id="game-info">
+  <p style="color:#8b949e; font-size:12px;">Game created! Open both player tabs:</p>
+  <p class="game-id" id="game-id-display"></p>
+  <div class="player-links">
+    <a id="p1-link" href="#" target="_blank" class="player-link">Open Player 1 →</a>
+    <a id="p2-link" href="#" target="_blank" class="player-link">Open Player 2 →</a>
+  </div>
+  <a href="/log" target="_blank" class="log-link">⚡ watch server log</a>
+</div>
+
+<script>
+  const PROTOCOL_INFO = {
+    rest: {
+      cls: 'rest',
+      title: 'REST — Stateless Request/Response',
+      desc: `Every action is a separate HTTP request. The server remembers nothing between calls.
+Player 2 must repeatedly ask "anything new?" — this is called <strong style="color:#d29922">polling</strong>.
+Watch the log page to see the flood of GET requests while waiting.`
+    },
+    ws: {
+      cls: 'ws',
+      title: 'WebSocket — Persistent Bidirectional',
+      desc: `One connection stays open the whole game. Either side can send messages anytime.
+When Player 1 plays a card, the server <strong style="color:#3fb950">instantly pushes</strong> the update to Player 2.
+No polling. Compare the log page to REST — night and day.`
+    },
+    grpc: {
+      cls: 'grpc',
+      title: 'gRPC — Remote Procedure Call',
+      desc: `Calls a function on the server as if it were local code. Uses binary encoding (fast).
+<strong style="color:#a371f7">PlayCard()</strong> looks like a normal function but runs on the server.
+Used by Google, Netflix, and most large-scale microservices.`
+    },
+    graphql: {
+      cls: 'gql',
+      title: 'GraphQL — Query Language for APIs',
+      desc: `The client asks for <strong style="color:#f78166">exactly</strong> the data it needs — nothing more, nothing less.
+A spectator can query just { winner, turnNumber } without getting the full game state.
+Compare to REST where you always get the entire response object.`
+    },
+  }
+
+  let selectedProtocol = null
+
+  function selectProtocol(protocol, btn) {
+    // Deselect all
+    document.querySelectorAll('.protocol-btn').forEach(b => b.classList.remove('selected'))
+    btn.classList.add('selected')
+    selectedProtocol = protocol
+
+    // Show info
+    const info = PROTOCOL_INFO[protocol]
+    document.getElementById('protocol-info').innerHTML = `
+      <div class="info-title ${info.cls}">${info.title}</div>
+      <div>${info.desc}</div>
+    `
+
+    // Show start button
+    document.getElementById('start-btn').style.display = 'block'
+    document.getElementById('game-info').style.display = 'none'
+  }
+
+  async function startGame() {
+    if (!selectedProtocol) return
+
+    const endpoints = {
+      rest:    '/api/rest/game/create',
+      ws:      '/api/rest/game/create',   // WS uses same create, different play
+      grpc:    '/api/rest/game/create',   // placeholder until grpc server is up
+      graphql: '/api/rest/game/create',   // placeholder until graphql is up
+    }
+
+    const res = await fetch(endpoints[selectedProtocol], { method: 'POST' })
+    const data = await res.json()
+    const gameId = data.game_id
+
+    // Store protocol + game_id so player pages can read them
+    const params = `?game=${gameId}&protocol=${selectedProtocol}`
+
+    document.getElementById('game-id-display').textContent = `Game ID: ${gameId}`
+    document.getElementById('p1-link').href = `/player/1${params}`
+    document.getElementById('p2-link').href = `/player/2${params}`
+
+    document.getElementById('game-info').style.display = 'flex'
+    document.getElementById('start-btn').style.display = 'none'
+  }
+</script>
+</body>
+</html>

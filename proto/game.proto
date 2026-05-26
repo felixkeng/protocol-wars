@@ -1,0 +1,85 @@
+syntax = "proto3";
+
+package game;
+
+// ─────────────────────────────────────────
+// WHAT IS A .proto FILE?
+//
+// This is the CONTRACT between client and server.
+// Both sides agree on this before writing any code.
+//
+// Unlike REST where you just hit an endpoint and hope the JSON
+// looks right, gRPC enforces the shape of every message at
+// compile time. If you send the wrong type, it fails immediately.
+//
+// From this file, grpcio-tools will GENERATE:
+//   - game_pb2.py      (the message classes)
+//   - game_pb2_grpc.py (the server/client stubs)
+//
+// You never write those files — they're generated automatically.
+// ─────────────────────────────────────────
+
+
+// ── Messages ─────────────────────────────
+// These are the data structures — like dataclasses but cross-language.
+// Every field has a type and a number (used in binary encoding).
+
+message CreateGameRequest {
+  // No fields needed — just create a game
+}
+
+message StartRoundRequest {
+  string game_id = 1;
+}
+
+message DecideRequest {
+  string game_id  = 1;
+  int32  player_id = 2;
+  string decision  = 3;   // "hold" or "swap"
+}
+
+message PlayerReadyRequest {
+  string game_id   = 1;
+  int32  player_id = 2;
+}
+
+message GetStateRequest {
+  string game_id   = 1;
+  int32  player_id = 2;
+}
+
+// ── Response messages ─────────────────────
+
+message PlayerState {
+  int32  player_id   = 1;
+  int32  score       = 2;
+  bool   has_decided = 3;
+  string card        = 4;   // empty string if hidden
+}
+
+message GameState {
+  string game_id      = 1;
+  int32  round_number = 2;
+  string phase        = 3;
+  string round_result = 4;
+  string winner       = 5;
+  repeated PlayerState players = 6;  // "repeated" = list
+}
+
+message PlayerReadyResponse {
+  bool      both_ready = 1;
+  GameState state      = 2;
+}
+
+// ── Service ───────────────────────────────
+// This defines the FUNCTIONS the server exposes.
+// Each rpc is one callable function.
+// Compare to REST where these would be separate HTTP endpoints.
+
+service GameService {
+  rpc CreateGame    (CreateGameRequest)   returns (GameState);
+  rpc StartRound    (StartRoundRequest)   returns (GameState);
+  rpc Decide        (DecideRequest)       returns (GameState);
+  rpc PlayerReady   (PlayerReadyRequest)  returns (PlayerReadyResponse);
+  rpc GetState      (GetStateRequest)     returns (GameState);
+}

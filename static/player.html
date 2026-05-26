@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Protocol Wars — Player</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0d1117;
+    color: #c9d1d9;
+    font-family: 'Courier New', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    background: #161b22;
+    border-bottom: 1px solid #30363d;
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  header h1 { font-size: 14px; color: #58a6ff; }
+
+  .tag {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: #21262d;
+    color: #8b949e;
+  }
+
+  .tag.rest    { background: #0d2044; color: #58a6ff; }
+  .tag.ws      { background: #0d2a14; color: #3fb950; }
+  .tag.grpc    { background: #1a0d2e; color: #a371f7; }
+  .tag.graphql { background: #2e150d; color: #f78166; }
+
+  #conn-status {
+    margin-left: auto;
+    font-size: 11px;
+    color: #484f58;
+  }
+
+  /* ── Main layout ── */
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    padding: 24px;
+    gap: 24px;
+    max-width: 600px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  /* ── Score bar ── */
+  .scores {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 16px;
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 16px 24px;
+  }
+
+  .score-block { text-align: center; }
+  .score-block .name { font-size: 11px; color: #484f58; margin-bottom: 4px; }
+  .score-block .count { font-size: 28px; color: #e6edf3; }
+  .score-block.you .name { color: #58a6ff; }
+  .score-block.you .count { color: #58a6ff; }
+
+  .vs { color: #484f58; font-size: 14px; }
+
+  .pot-info {
+    text-align: center;
+    font-size: 11px;
+    color: #d29922;
+    min-height: 16px;
+  }
+
+  /* ── Battle area ── */
+  .battle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 32px;
+  }
+
+  .card {
+    width: 100px;
+    height: 140px;
+    border-radius: 10px;
+    border: 1px solid #30363d;
+    background: #161b22;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    color: #484f58;
+    transition: all 0.3s;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .card.played {
+    border-color: #58a6ff;
+    background: #0d2044;
+    color: #e6edf3;
+  }
+
+  .card.played.red {
+    border-color: #f85149;
+    background: #2e0d0d;
+    color: #f85149;
+  }
+
+  .card.win { border-color: #3fb950; background: #0d2a14; }
+  .card.lose { border-color: #f85149; opacity: 0.5; }
+
+  .card .suit { font-size: 28px; }
+  .card .rank { font-size: 14px; color: #8b949e; }
+
+  .card-label {
+    font-size: 11px;
+    color: #484f58;
+    text-align: center;
+    margin-top: 8px;
+  }
+
+  .card-wrapper { display: flex; flex-direction: column; align-items: center; }
+
+  .battle-result {
+    font-size: 13px;
+    text-align: center;
+    color: #8b949e;
+    min-height: 20px;
+    padding: 0 8px;
+  }
+
+  /* ── Action area ── */
+  .actions { text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+
+  #play-btn {
+    padding: 14px 48px;
+    background: #238636;
+    border: none;
+    border-radius: 6px;
+    color: #fff;
+    font-family: monospace;
+    font-size: 15px;
+    cursor: pointer;
+    letter-spacing: 2px;
+    transition: all 0.15s;
+  }
+
+  #play-btn:hover:not(:disabled) { background: #2ea043; }
+  #play-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  #status-msg {
+    font-size: 12px;
+    color: #484f58;
+    min-height: 18px;
+  }
+
+  #turn-counter {
+    font-size: 11px;
+    color: #484f58;
+  }
+
+  /* ── Game over ── */
+  #game-over {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+    font-size: 14px;
+  }
+
+  #game-over h2 { font-size: 32px; }
+  #game-over h2.win  { color: #3fb950; }
+  #game-over h2.lose { color: #f85149; }
+
+  #game-over .turns { color: #484f58; font-size: 12px; }
+
+  #play-again {
+    margin-top: 8px;
+    padding: 10px 32px;
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    color: #58a6ff;
+    font-family: monospace;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  #play-again:hover { border-color: #58a6ff; }
+  #action-btns {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+  }
+
+</style>
+</head>
+<body>
+
+    <!-- Floating log button -->
+<a href="/log" target="_blank" style="
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  font-family: monospace;
+  font-size: 11px;
+  color: #484f58;
+  text-decoration: none;
+  border: 1px solid #30363d;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: #161b22;
+  letter-spacing: 1px;
+  transition: all 0.15s;
+" onmouseover="this.style.color='#3fb950';this.style.borderColor='#3fb950'"
+   onmouseout="this.style.color='#484f58';this.style.borderColor='#30363d'">
+  ⚡ server log
+</a>
+
+<header>
+  <h1>⚔️ Protocol Wars</h1>
+  <span class="tag" id="protocol-tag">...</span>
+  <span class="tag" id="player-tag">...</span>
+  <span id="conn-status">connecting...</span>
+</header>
+
+<main>
+  <!-- Scores -->
+  <div>
+    <div class="scores">
+      <div class="score-block you" id="my-score">
+        <div class="name">YOU</div>
+        <div class="count" id="my-count">26</div>
+      </div>
+      <div class="vs">VS</div>
+      <div class="score-block" id="opp-score">
+        <div class="name">OPPONENT</div>
+        <div class="count" id="opp-count">26</div>
+      </div>
+    </div>
+    <div class="pot-info" id="pot-info"></div>
+  </div>
+
+  <!-- Battle area -->
+  <div class="battle">
+    <div class="card-wrapper">
+      <div class="card" id="my-card">🂠</div>
+      <div class="card-label">your card</div>
+    </div>
+    <div class="battle-result" id="battle-result">—</div>
+    <div class="card-wrapper">
+      <div class="card" id="opp-card">🂠</div>
+      <div class="card-label">opponent</div>
+    </div>
+  </div>
+
+<!-- Actions -->
+<div class="actions">
+  <div id="action-btns">
+    <button id="play-btn" onclick="" disabled>▶  PLAY CARD</button>
+    <button id="swap-btn" style="display:none;padding:14px 24px;background:#1a0d2e;border:1px solid #a371f7;color:#a371f7;font-family:monospace;font-size:15px;cursor:pointer;border-radius:6px;letter-spacing:2px;" onclick="">SWAP 🔄</button>
+  </div>
+  <div id="status-msg">Waiting for game to start...</div>
+  <div id="turn-counter"></div>
+</div>
+</main>
+
+<!-- Game over overlay -->
+<div id="game-over">
+  <h2 id="go-title"></h2>
+  <div class="turns" id="go-turns"></div>
+  <button id="play-again" onclick="location.href='/'">↩ Play Again</button>
+</div>
+
+<script>
+  const params   = new URLSearchParams(location.search)
+  const gameId   = params.get('game')
+  const protocol = params.get('protocol')
+  const playerId = parseInt(location.pathname.split('/').pop())
+  const isP1     = playerId === 1
+
+  const ptag = document.getElementById('protocol-tag')
+  ptag.textContent = protocol?.toUpperCase()
+  ptag.className = `tag ${protocol}`
+  document.getElementById('player-tag').textContent = `Player ${playerId}`
+
+  let ws = null
+  let polling = null
+  let currentTurn = 0
+
+  const playBtn      = document.getElementById('play-btn')
+  const statusMsg    = document.getElementById('status-msg')
+  const turnCounter  = document.getElementById('turn-counter')
+  const connStatus   = document.getElementById('conn-status')
+  const battleResult = document.getElementById('battle-result')
+
+  const swapBtn = document.getElementById('swap-btn')
+
+function showDecisionButtons(onHold, onSwap) {
+  playBtn.textContent = 'HOLD 🤝'
+  playBtn.onclick = onHold
+  playBtn.disabled = false
+  swapBtn.style.display = 'block'
+  swapBtn.onclick = onSwap
+  swapBtn.disabled = false
+}
+
+function hideDecisionButtons() {
+  swapBtn.style.display = 'none'
+  swapBtn.disabled = true
+}
+
+  function setStatus(msg) { statusMsg.textContent = msg }
+  function setConn(msg, color='#484f58') {
+    connStatus.textContent = msg
+    connStatus.style.color = color
+  }
+
+  function setBtn(label, onclick, disabled=false) {
+    playBtn.textContent = label
+    playBtn.onclick = onclick
+    playBtn.disabled = disabled
+  }
+
+  function updateScores(state) {
+    const me  = state.players[String(playerId)]
+    const opp = state.players[String(playerId === 1 ? 2 : 1)]
+    if (!me || !opp) return
+    document.getElementById('my-count').textContent  = me.score
+    document.getElementById('opp-count').textContent = opp.score
+    document.getElementById('my-score').querySelector('.name').textContent  = 'YOUR SCORE'
+    document.getElementById('opp-score').querySelector('.name').textContent = 'OPP SCORE'
+    turnCounter.textContent = state.round_number > 0 ? `Round ${state.round_number}` : ''
+
+    // Show my card if available
+    const myEl  = document.getElementById('my-card')
+    const oppEl = document.getElementById('opp-card')
+
+    if (me.card) {
+      const isRed = me.card.includes('♥') || me.card.includes('♦')
+      myEl.textContent = me.card
+      myEl.className = `card played${isRed ? ' red' : ''}`
+    } else {
+      myEl.textContent = '🂠'
+      myEl.className = 'card'
+    }
+
+    if (opp.card) {
+      const isRed = opp.card.includes('♥') || opp.card.includes('♦')
+      oppEl.textContent = opp.card
+      oppEl.className = `card played${isRed ? ' red' : ''}`
+    } else {
+      oppEl.textContent = opp.has_decided ? '✓' : '🂠'
+      oppEl.className = 'card'
+    }
+  }
+
+  function showResult(state) {
+    const me  = state.players[String(playerId)]
+    const opp = state.players[String(playerId === 1 ? 2 : 1)]
+    const won = state.round_result?.includes(isP1 ? 'Player 1 wins' : 'Player 2 wins')
+    const tied = state.round_result?.includes('TIE')
+    battleResult.textContent = tied ? '🤝 TIE' : (won ? '🏆 YOU WIN THIS ROUND' : '💀 OPPONENT WINS')
+
+    const myEl  = document.getElementById('my-card')
+    const oppEl = document.getElementById('opp-card')
+    if (won) { myEl.className = 'card played win'; oppEl.className = 'card played lose' }
+    else if (!tied) { myEl.className = 'card played lose'; oppEl.className = 'card played win' }
+  }
+
+  function checkGameOver(winner, rounds) {
+    if (!winner) return false
+    const iWon = (winner === 'player1' && isP1) || (winner === 'player2' && !isP1)
+    const goTitle = document.getElementById('go-title')
+    goTitle.textContent = iWon ? '🏆 YOU WIN!' : '💀 YOU LOSE'
+    goTitle.className = iWon ? 'win' : 'lose'
+    document.getElementById('go-turns').textContent = `Game over in ${rounds} rounds`
+    document.getElementById('game-over').style.display = 'flex'
+    return true
+  }
+
+// ════════════════════════════════════════
+// REST MODE — Higher or Lower
+// ════════════════════════════════════════
+
+async function restInit() {
+  setConn('connected (REST)', '#58a6ff')
+  const res   = await fetch(`/api/rest/game/${gameId}/state/${playerId}`)
+  const state = await res.json()
+  updateScores(state)
+
+  if (state.phase === 'waiting') {
+    // Both players click Ready — round starts when both have clicked
+    setBtn('▶  READY', () => restStartRound(), false)
+    setStatus('Click Ready when you are!')
+  } else if (state.phase === 'deciding') {
+    restShowDecision(state)
+  } else if (state.phase === 'reveal') {
+    showResult(state)
+    setBtn('▶  NEXT ROUND', () => restStartRound(), false)
+  }
+}
+
+async function restStartRound() {
+  setBtn('▶  WAITING...', null, true)
+  setStatus('Waiting for opponent to ready up...')
+
+  const res  = await fetch(`/api/rest/game/${gameId}/ready/${playerId}`, { method: 'POST' })
+  const data = await res.json()
+
+  if (data.both_ready) {
+    // Fetch state specifically for this player so their card is visible
+    const stateRes = await fetch(`/api/rest/game/${gameId}/state/${playerId}`)
+    const state    = await stateRes.json()
+    updateScores(state)
+    restShowDecision(state)
+  } else {
+    // Poll until phase becomes 'deciding' then show decision buttons
+    restPollForPhase('deciding', (state) => {
+      // Re-fetch with player ID to get our own card
+      fetch(`/api/rest/game/${gameId}/state/${playerId}`)
+        .then(r => r.json())
+        .then(s => restShowDecision(s))
+    })
+  }
+}
+
+async function gqlStartRound() {
+  setBtn('▶  WAITING...', null, true)
+  hideDecisionButtons()
+  setStatus('Waiting for opponent to ready up...')
+
+  const data = await gql(`
+    mutation Ready($gameId: String!, $playerId: Int!) {
+      playerReady(gameId: $gameId, playerId: $playerId) {
+        bothReady
+        state {
+          phase roundNumber roundResult winner
+          players { playerId score hasDecided card }
+        }
+      }
+    }
+  `, { gameId, playerId })
+
+  const result = data.playerReady
+
+  if (result.bothReady) {
+    setStatus('Both ready! Cards dealt.')
+    // Small delay so both players see cards at same time
+    await new Promise(r => setTimeout(r, 500))
+    const state = gqlStateToDict(result.state)
+    updateScores(state)
+    gqlShowDecision(state)
+  } else {
+    setStatus('Waiting for opponent to ready up...')
+    gqlPollForPhase('deciding', gqlShowDecision)
+  }
+}
+
+function restShowDecision(state) {
+  updateScores(state)
+  battleResult.textContent = '—'
+  document.getElementById('pot-info').textContent = `Round ${state.round_number} — make your choice`
+
+  const me = state.players?.[String(playerId)]
+  if (me?.has_decided) {
+    setStatus('You already decided. Waiting for opponent...')
+    setBtn('▶  WAITING', null, true)
+    restPollForResult()
+    return
+  }
+
+  setStatus('Your card is dealt! Hold or Swap?')
+  playBtn.disabled = false
+  setBtn('HOLD 🤝', () => restDecide('hold'), false)
+
+  setStatus('Your card is dealt! Hold or Swap?')
+  showDecisionButtons(
+    () => restDecide('hold'),
+    () => restDecide('swap')
+  )
+}
+
+async function restDecide(decision) {
+  hideDecisionButtons()
+  setBtn('▶  DECIDED...', null, true)
+  document.getElementById('pot-info').textContent = `You chose ${decision}. Waiting for opponent...`
+
+  await fetch(`/api/rest/game/${gameId}/decide`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ player_id: playerId, decision })
+  })
+
+  // Start polling — if opponent already decided, this catches it immediately
+  restPollForResult()
+}
+
+function restPollForResult() {
+  if (polling) clearInterval(polling)
+  polling = setInterval(async () => {
+    // Poll without player ID during result — we want both cards visible
+    const res   = await fetch(`/api/rest/game/${gameId}/state/${playerId}`)
+    const state = await res.json()
+    updateScores(state)
+
+    if (state.phase === 'reveal' || state.phase === 'done') {
+      clearInterval(polling)
+      polling = null
+
+      // Fetch full state (no player filter) to show both cards
+      const fullRes   = await fetch(`/api/rest/game/${gameId}/state`)
+      const fullState = await fullRes.json()
+
+      showResult(fullState)
+      setStatus(fullState.round_result)
+      document.getElementById('pot-info').textContent = ''
+      if (checkGameOver(fullState.winner, fullState.round_number)) return
+      setBtn('▶  NEXT ROUND', () => restStartRound(), false)
+    }
+  }, 1500)
+}
+
+// Poll until a specific phase is reached, then call a callback
+function restPollForPhase(targetPhase, callback) {
+  if (polling) clearInterval(polling)
+  polling = setInterval(async () => {
+    const res   = await fetch(`/api/rest/game/${gameId}/state/${playerId}`)
+    const state = await res.json()
+    if (state.phase === targetPhase || state.phase === 'reveal' || state.phase === 'done') {
+      clearInterval(polling)
+      polling = null
+      callback(state)
+    }
+  }, 1500)
+}
+
+  // ════════════════════════════════════════
+  // WEBSOCKET MODE — Higher or Lower
+  // ════════════════════════════════════════
+
+  function wsInit() {
+    ws = new WebSocket(`ws://${location.host}/ws/game/${gameId}/${playerId}`)
+    setConn('connecting...', '#d29922')
+    setBtn('▶  WAITING', null, true)
+
+    ws.onopen = () => setConn('connected (WS)', '#3fb950')
+
+    ws.onmessage = (event) => {
+      const msg = JSON.parse(event.data)
+
+      if (msg.type === 'room') {
+        setStatus(msg.message)
+      }
+
+      if (msg.type === 'state') {
+        updateScores(msg.state)
+      }
+
+      if (msg.type === 'round_start') {
+        battleResult.textContent = '—'
+        document.getElementById('pot-info').textContent = `Round ${msg.round}`
+        setStatus('Your card is dealt. Hold or Swap?')
+        showDecisionButtons(
+          () => wsSend('hold'),
+          () => wsSend('swap')
+        )
+      }
+
+      if (msg.type === 'decision_ack') {
+        updateScores(msg.state)
+        hideDecisionButtons()
+        setBtn('▶  WAITING', null, true)
+        setStatus(msg.message)
+      }
+
+      if (msg.type === 'decision_ack') {
+        updateScores(msg.state)
+        setStatus(msg.message)
+        setBtn('▶  WAITING', null, true)
+        document.getElementById('pot-info').textContent = 'Waiting for opponent...'
+      }
+
+      if (msg.type === 'opponent_decided') {
+        document.getElementById('opp-card').textContent = '✓'
+        setStatus('Opponent decided! Make your choice.')
+      }
+
+      if (msg.type === 'round_result') {
+        updateScores(msg.state)
+        showResult(msg.state)
+        setStatus(msg.state.round_result)
+        document.getElementById('pot-info').textContent = ''
+      }
+
+      if (msg.type === 'next_round_ready') {
+        setBtn('▶  READY', () => { wsSend('ready'); setBtn('▶  WAITING', null, true) }, false)
+        setStatus('Round over! Click Ready when you want to continue.')
+      }
+
+      if (msg.type === 'waiting_ready') {
+        setStatus(msg.message)
+        setBtn('▶  WAITING', null, true)
+      }
+
+      if (msg.type === 'game_over') {
+        checkGameOver(msg.winner, msg.rounds)
+      }
+
+      if (msg.type === 'error') {
+        setStatus(`⚠️ ${msg.message}`)
+      }
+    }
+
+    ws.onclose = () => {
+      setConn('disconnected', '#f85149')
+      setStatus('Connection lost. Refresh to reconnect.')
+      setBtn('▶  DISCONNECTED', null, true)
+    }
+  }
+
+  function wsSend(action) {
+    if (ws?.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ action }))
+    }
+  }
+
+  // ════════════════════════════════════════
+  // INIT
+  // ════════════════════════════════════════
+
+// ════════════════════════════════════════
+// GRAPHQL MODE — Higher or Lower
+//
+// Key difference from REST:
+// We send queries/mutations specifying EXACTLY what fields we want back.
+// The server only returns those fields — nothing more.
+// Watch the log page to see the query strings being sent.
+// ════════════════════════════════════════
+
+async function gql(query, variables = {}) {
+  // All GraphQL requests are POST to /graphql — just the query changes
+  const res = await fetch('/graphql', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, variables })
+  })
+  const data = await res.json()
+  if (data.errors) throw new Error(data.errors[0].message)
+  return data.data
+}
+
+async function gqlInit() {
+  setConn('connected (GraphQL)', '#f78166')
+
+  // GraphQL query — notice we specify EXACTLY which fields we want
+  // Compare this to REST where you always get the full state object
+  const data = await gql(`
+    query GetGame($gameId: String!, $forPlayer: Int) {
+      game(gameId: $gameId, forPlayer: $forPlayer) {
+        phase
+        roundNumber
+        winner
+        players { playerId score hasDecided card }
+      }
+    }
+  `, { gameId, forPlayer: playerId })
+
+  const state = gqlStateToDict(data.game)
+  updateScores(state)
+
+  if (state.phase === 'waiting') {
+    setBtn('▶  READY', () => gqlStartRound(), false)
+    setStatus('Click Ready when you are!')
+  } else if (state.phase === 'deciding') {
+    gqlShowDecision(state)
+  } else if (state.phase === 'reveal') {
+    showResult(state)
+    setBtn('▶  NEXT ROUND', () => gqlStartRound(), false)
+  }
+}
+
+function gqlStateToDict(gqlGame) {
+  // Convert GraphQL response shape to the same dict shape
+  // the rest of the UI already understands
+  if (!gqlGame) return {}
+  const players = {}
+  for (const p of gqlGame.players) {
+    players[String(p.playerId)] = {
+      score: p.score,
+      has_decided: p.hasDecided,
+      card: p.card
+    }
+  }
+  return {
+    game_id: gqlGame.gameId,
+    round_number: gqlGame.roundNumber,
+    phase: gqlGame.phase,
+    round_result: gqlGame.roundResult,
+    winner: gqlGame.winner,
+    players
+  }
+}
+
+function gqlShowDecision(state) {
+  if (polling) { clearInterval(polling); polling = null }  // ADD THIS
+  console.log('gqlShowDecision called', JSON.stringify(state))
+  console.log('gqlShowDecision called', JSON.stringify(state))
+  updateScores(state)
+  battleResult.textContent = '—'
+  document.getElementById('pot-info').textContent = `Round ${state.round_number}`
+
+  const me = state.players?.[String(playerId)]
+  if (me?.has_decided) {
+    setStatus('You already decided. Waiting for opponent...')
+    setBtn('▶  WAITING', null, true)
+    hideDecisionButtons()
+    gqlPollForResult()
+    return
+  }
+
+  setStatus('Your card is dealt! Hold or Swap?')
+  showDecisionButtons(
+    () => gqlDecide('hold'),
+    () => gqlDecide('swap')
+  )
+}
+
+async function gqlDecide(decision) {
+  hideDecisionButtons()
+  setBtn('▶  DECIDED...', null, true)
+  document.getElementById('pot-info').textContent = `You chose ${decision}. Waiting for opponent...`
+
+  // Mutation — only ask for the fields needed to show result
+  const data = await gql(`
+    mutation Decide($gameId: String!, $playerId: Int!, $decision: String!) {
+      decide(gameId: $gameId, playerId: $playerId, decision: $decision) {
+        phase
+        roundNumber
+        roundResult
+        winner
+        players { playerId score hasDecided card }
+      }
+    }
+  `, { gameId, playerId, decision })
+
+  const state = gqlStateToDict(data.decide)
+  updateScores(state)
+
+  if (state.phase === 'reveal' || state.phase === 'done') {
+    showResult(state)
+    setStatus(state.round_result)
+    document.getElementById('pot-info').textContent = ''
+    if (checkGameOver(state.winner, state.round_number)) return
+    setBtn('▶  NEXT ROUND', () => gqlStartRound(), false)
+  } else {
+    gqlPollForResult()
+  }
+}
+
+function gqlPollForResult() {
+  if (polling) clearInterval(polling)
+  polling = setInterval(async () => {
+    const data = await gql(`
+      query Poll($gameId: String!, $forPlayer: Int) {
+        game(gameId: $gameId, forPlayer: $forPlayer) {
+          phase roundNumber roundResult winner
+          players { playerId score hasDecided card }
+        }
+      }
+    `, { gameId, forPlayer: playerId })
+
+    const state = gqlStateToDict(data.game)
+
+    if (state.phase === 'deciding' && !state.players[String(playerId)]?.has_decided) {
+      // We're in deciding phase and haven't decided yet — show buttons
+      clearInterval(polling)
+      polling = null
+      gqlShowDecision(state)
+      return
+    }
+
+    if (state.phase === 'reveal' || state.phase === 'done') {
+      clearInterval(polling)
+      polling = null
+      updateScores(state)
+      showResult(state)
+      setStatus(state.round_result)
+      document.getElementById('pot-info').textContent = ''
+      if (checkGameOver(state.winner, state.round_number)) return
+      setBtn('▶  NEXT ROUND', () => gqlStartRound(), false)
+    }
+  }, 1500)
+}
+
+function gqlPollForPhase(targetPhase, callback) {
+  if (polling) clearInterval(polling)
+  polling = setInterval(async () => {
+    const data = await gql(`
+      query Poll($gameId: String!, $forPlayer: Int) {
+        game(gameId: $gameId, forPlayer: $forPlayer) {
+          phase roundNumber roundResult winner
+          players { playerId score hasDecided card }
+        }
+      }
+    `, { gameId, forPlayer: playerId })
+
+    const state = gqlStateToDict(data.game)
+    if (state.phase === targetPhase || state.phase === 'reveal' || state.phase === 'done') {
+      clearInterval(polling)
+      polling = null
+      callback(state)
+    }
+  }, 1500)
+}
+
+function init() {
+    if (!gameId || !protocol) { setStatus('No game found.'); return }
+    if (protocol === 'ws') wsInit()
+    else if (protocol === 'graphql') gqlInit()
+    else restInit()
+  }
+
+  init()
+</script>
+</body>
+</html>
